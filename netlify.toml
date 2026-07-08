@@ -1,0 +1,10 @@
+# Pygbag 网页游戏部署配置
+# 重要：千万不要添加 SPA 重写规则（如 [[redirects]] from="/*" to="/index.html" status=200）
+# 否则 game_build.apk / python.wasm 等会被返回成 index.html，导致游戏加载卡在 90%
+# 以下配置保持默认：按真实文件路径直出静态文件，缺失文件返回 404（不重写到 index.html）
+
+[build]
+  publish = "."
+
+[dev]
+  publish = "."

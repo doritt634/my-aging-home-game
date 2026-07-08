@@ -1,0 +1,859 @@
+<html lang="en-us"><script src="/cdn/0.9.3/pythons.js" type=module id="site" data-python="python3.12" data-LINES=42 data-COLUMNS=132 data-os="vtx,snd,gui" async defer>#<!--
+
+print("""
+Loading 模拟养老院 from game_build.apk
+    Pygbag Version : 0.9.3
+    Template Version : 0.9.3
+    Python  : 3.12
+    CDN URL : /cdn/0.9.3/
+    Screen  : 1280x760
+    Title   : 模拟养老院
+    Folder  : game_build
+    Authors : pgw
+    SPDX-License-Identifier: cookiecutter.spdx
+
+""")
+
+import sys
+import asyncio
+import platform
+import json
+from pathlib import Path
+
+# do not rename
+async def custom_site():
+    import embed
+    platform.document.body.style.background = "transparent"
+
+    platform.window.transfer.hidden = true
+    platform.window.canvas.style.visibility = "visible"
+
+
+    bundle = "game_build"
+
+    # the C or js loader could do that but be explicit.
+    appdir = Path(f"/data/data/{bundle}") # /data/data/game_build
+    appdir.mkdir()
+
+
+    # unpack filesystem from compressed archive into work dir
+    if platform.window.location.host.find('.itch.zone')>0:
+        import zipfile
+        async with platform.fopen("game_build.apk", "rb") as archive:
+            with zipfile.ZipFile(archive) as zip_ref:
+                zip_ref.extractall(appdir.as_posix())
+    else:
+        import tarfile
+        async with platform.fopen("game_build.tar.gz", "rb") as archive:
+            tar = tarfile.open(fileobj=archive, mode="r:gz")
+            tar.extractall(path=appdir.as_posix(), filter='tar')
+            tar.close()
+
+    # preloader will change to work dir and prepend it to sys.path
+    platform.run_main(PyConfig, loaderhome= appdir, loadermain=None)
+
+
+    # wait preloading complete : that includes images and wasm compilation of bundled modules
+    while embed.counter()<0:
+        await asyncio.sleep(.1)
+
+    main = appdir / "main.py"
+
+    # TODO: test for window.webkitAudioContext and block aio loop until gesture if accessing media manager play
+    # before a gesture is recorded ( touch or click )
+
+    # test/wait user media interaction
+    if not platform.window.MM.UME:
+
+        # now that apk is mounted we have access to font cache
+        # but we need to fill __file__ that is not yet set
+        __import__(__name__).__file__ = main
+
+        # now make a prompt
+        # 不在 Python 里设置中文 innerText（pygbag JS 桥接会导致乱码）
+        # HTML 里已预设 infobox 文字为"启动游戏"
+        platform.window.infobox.style.display = "block"
+        print("\n"*4, "    * Waiting for media user engagement. *" , "\n"*4)
+
+        while not platform.window.MM.UME:
+            await asyncio.sleep(.1)
+
+    # start async top level machinery if not started and add a console in any case if requested.
+    await TopLevel_async_handler.start_toplevel(platform.shell, console=window.python.config.debug)
+
+    # now that apk is mounted we have access to font cache
+    # but we need to fill __file__/__name__ that are not yet set
+    __import__(__name__).__file__ = main
+
+
+    def ui_callback(pkg):
+        print(f"installing {pkg}")
+
+    await shell.source(main, callback=ui_callback)
+
+    # if you don't reach that step
+    # your main.py has an infinite sync loop somewhere !
+
+    platform.window.infobox.style.display = "none"
+
+    # 隐藏加载画面，显示游戏
+    ls = platform.document.getElementById("loading-screen")
+    if ls:
+        ls.style.display = "none"
+
+    platform.window.config.gui_divider = 1
+    platform.window.window_resize()
+
+    # 修复 canvas 垂直居中（pygbag 有时不能完美居中）
+    platform.window.fixCanvasVerticalCenter()
+    platform.window.setTimeout(platform.window.fixCanvasVerticalCenter, 100)
+    platform.window.setTimeout(platform.window.fixCanvasVerticalCenter, 300)
+
+    print("default.tmpl: done")
+
+    shell.interactive()
+
+asyncio.run( custom_site() )
+
+
+
+
+
+
+
+
+
+
+
+
+# BEGIN BLOCK
+#
+# now this is the html part you can (and should) customize
+# It is not mandatory : pygame-script when it reads the first line (also called
+# shebang ) of above code create absolute minimal widget set
+# required for running with default rules
+#
+# do not alter that comment block it is separating python code from html code
+# =============================================================================
+# --></script><head><!--
+//=============================================================================
+//
+//
+//
+//
+//
+//
+//
+
+    {%- if cookiecutter.comment != "" -%}
+{{cookiecutter.comment}}
+    {% endif %}
+
+--><script type="application/javascript">
+// END BLOCK
+
+
+
+// this dict is available under PyConfig.config from __main__
+
+config = {
+    xtermjs : "0" ,
+    _sdl2 : "canvas",
+    user_canvas : 0,
+    user_canvas_managed : 0,
+    gui_divider : 1,
+    ume_block : 1,
+    can_close : 0,
+    archive : "game_build",
+    gui_debug : 0,
+    cdn : "/cdn/0.9.3/",
+    autorun : 0,
+    PYBUILD : "3.12",
+    fb_ar   :  1.684,
+    fb_width : "1280",
+    fb_height : "760"
+}
+
+function show_infobox() {
+    // infobox 用 CSS transform 居中，这里只控制显示
+    // 不在加载阶段显示，等 Python 加载完后由 Python 代码设置 display
+}
+
+</script>
+
+    <title>模拟养老院</title>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="height=device-height, initial-scale=1.0">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes"/>
+
+    <!-- iOS Safari 音频解锁：必须在 pygbag/SDL2 之前执行，使用 capture 阶段确保不被 canvas 拦截 -->
+    <script>
+    (function() {
+        var _OrigAC = window.AudioContext || window.webkitAudioContext;
+        if (!_OrigAC) return;
+
+        var _ctxList = [];
+        window.__audioUnlockContexts = _ctxList;
+        window.__audioUnlocked = false;
+
+        function wrapAudioContext() {
+            function WrappedAC() {
+                var ctx = new (_OrigAC.bind.apply(_OrigAC, [null].concat([].slice.call(arguments))))();
+                _ctxList.push(ctx);
+                console.log('[audio-unlock] tracked new AC, state=' + ctx.state);
+                return ctx;
+            }
+            WrappedAC.prototype = _OrigAC.prototype;
+            if (window.AudioContext !== WrappedAC) window.AudioContext = WrappedAC;
+            if (window.webkitAudioContext && window.webkitAudioContext !== WrappedAC) window.webkitAudioContext = WrappedAC;
+        }
+        wrapAudioContext();
+
+        // 收集所有可能的 AudioContext（包括 SDL2 藏的）
+        function collectContexts() {
+            var all = [];
+            // 我们拦截到的
+            all = all.concat(_ctxList);
+            // SDL2 在 Module / window / self 里可能挂的 context
+            var roots = [];
+            try { if (typeof Module !== 'undefined' && Module.SDL2) roots.push(Module.SDL2); } catch(e){}
+            try { if (typeof SDL2 !== 'undefined') roots.push(SDL2); } catch(e){}
+            try { if (typeof self !== 'undefined' && self.SDL2) roots.push(self.SDL2); } catch(e){}
+            roots.forEach(function(root) {
+                for (var k in root) {
+                    var v = root[k];
+                    if (v && typeof v.resume === 'function') all.push(v);
+                }
+            });
+            // window 上所有 AudioContext 属性
+            try {
+                if (window.__SDL2AudioContext && typeof window.__SDL2AudioContext.resume === 'function') {
+                    all.push(window.__SDL2AudioContext);
+                }
+            } catch(e){}
+            // 去重
+            var seen = new Set(), out = [];
+            all.forEach(function(c) { if (!seen.has(c)) { seen.add(c); out.push(c); } });
+            return out;
+        }
+
+        function resumeAllAudio() {
+            var all = collectContexts();
+            var resumed = 0;
+            all.forEach(function(ctx) {
+                try {
+                    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+                        var p = ctx.resume();
+                        if (p && p.then) p.catch(function(){});
+                        resumed++;
+                    }
+                } catch(e) {}
+            });
+
+            // 关键：在真实用户手势中创建新的 AudioContext，并播放一个真实的短静音。
+            // 如果这一步成功，说明事件本身被 iOS 接受，后续 Web Audio 会被解锁。
+            try {
+                var ctx = new _OrigAC();
+                var p = ctx.resume();
+                if (p && p.then) p.catch(function(){});
+
+                var buf = ctx.createBuffer(1, 22050, 22050);
+                var data = buf.getChannelData(0);
+                for (var i = 0; i < 22050; i++) data[i] = Math.sin(i * 0.1) * 0.001;
+                var src = ctx.createBufferSource();
+                src.buffer = buf;
+                src.connect(ctx.destination);
+                src.start(0, 0, 0.001);
+
+                setTimeout(function() {
+                    console.log('[audio-unlock] dummy AC state=' + ctx.state);
+                    if (ctx.state === 'running') {
+                        window.audioUnlocked = true;
+                        console.log('[audio-unlock] AUDIO UNLOCKED');
+                    }
+                }, 50);
+            } catch(e) { console.warn('[audio-unlock] dummy failed', e); }
+
+            return all.length;
+        }
+
+        window.resumeAllAudio = resumeAllAudio;
+        window.getAudioState = function() {
+            var all = collectContexts();
+            var states = { count: all.length, unlocked: window.audioUnlocked };
+            all.forEach(function(ctx, i) {
+                try { states['ctx' + i] = ctx.state; } catch(e) {}
+            });
+            return JSON.stringify(states);
+        };
+
+        // 用户首次交互时，通过 pygbag 的 python.PyRun_SimpleString 同步重启 Python 端 mixer。
+        // Python 的 restart_audio() 会先 mixer.init() 再同步调用 platform.window.resumeAllAudio()，
+        // 确保 SDL2 新创建的 AudioContext 在用户手势调用栈中立即 resume，解决 iOS Safari 静音。
+        function tryRestartPythonAudio(attempts) {
+            if (attempts <= 0) return;
+            try {
+                if (window.python && window.python.is_ready && window.python.PyRun_SimpleString) {
+                    window.python.PyRun_SimpleString("restart_audio()");
+                    window.audioRestarted = true;
+                    console.log('[audio-unlock] Python audio restarted from JS');
+                    // Python 已同步完成 mixer.init()，SDL2 创建了新的 AudioContext。
+                    // 立刻在同一用户手势调用栈中 resume 它，否则 iOS Safari 仍会静音。
+                    resumeAllAudio();
+                    console.log('[audio-unlock] resumeAllAudio called after Python reinit');
+                    return;
+                }
+            } catch(e) {
+                console.warn('[audio-unlock] PyRun_SimpleString attempt failed', e);
+            }
+            setTimeout(function() { tryRestartPythonAudio(attempts - 1); }, 200);
+        }
+
+        // 在 capture 阶段监听所有可能事件，确保 canvas 不拦截
+        var events = ['touchstart', 'touchend', 'touchmove', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'click', 'keydown', 'keypress'];
+        var handler = function(e) {
+            resumeAllAudio();
+            if (!window.audioRestarted) {
+                window.audioRestarted = true;
+                tryRestartPythonAudio(25);  // 重试 5 秒
+            }
+        };
+        events.forEach(function(ev) {
+            window.addEventListener(ev, handler, {capture: true, passive: false});
+            document.addEventListener(ev, handler, {capture: true, passive: false});
+            if (document.body) document.body.addEventListener(ev, handler, {capture: true, passive: false});
+        });
+
+        // 页面加载后，如果 SDL2 之后创建 context，也持续尝试 5 秒
+        var retry = 0;
+        var interval = setInterval(function() {
+            retry++;
+            resumeAllAudio();
+            if (retry >= 10 || window.audioUnlocked) clearInterval(interval);
+        }, 500);
+
+        console.log('[audio-unlock] initialized (capture phase)');
+    })();
+    </script>
+
+
+    <link rel="icon" type="image/png" href="favicon.png" sizes="16x16">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#7f7f7f">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <style>
+        /* ===== 加载画面：视频背景 + 进度条 + 启动按钮 ===== */
+        #loading-screen {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            z-index: 999990;
+            overflow: hidden;
+        }
+        #loading-video {
+            position: absolute;
+            top: 50%; left: 50%;
+            min-width: 100%; min-height: 100%;
+            width: auto; height: auto;
+            transform: translate(-50%, -50%);
+            object-fit: cover;
+        }
+        #loading-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0,0,0,0.35);
+        }
+        #loading-title {
+            font-size: 42px;
+            font-weight: bold;
+            color: #fff;
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.8);
+            margin-bottom: 12px;
+            letter-spacing: 6px;
+        }
+        #loading-text {
+            font-size: 22px;
+            font-weight: bold;
+            color: #ffe082;
+            text-shadow: 1px 1px 4px rgba(0,0,0,0.8);
+            margin-bottom: 18px;
+        }
+        .progress-wrap {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        #progress {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 14px;
+            width: 320px;
+            border-radius: 7px;
+            border: 1px solid rgba(255,255,255,0.3);
+            background: rgba(255,255,255,0.12);
+        }
+        #progress::-webkit-progress-bar {
+            border-radius: 7px;
+            background: rgba(255,255,255,0.12);
+        }
+        #progress::-webkit-progress-value {
+            border-radius: 7px;
+            background: rgba(255,255,255,0.6);
+            transition: width 0.15s ease;
+        }
+        #progress::-moz-progress-bar {
+            border-radius: 7px;
+            background: rgba(255,255,255,0.6);
+        }
+        #progress-percent {
+            font-size: 18px;
+            font-weight: bold;
+            color: rgba(255,255,255,0.8);
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+            min-width: 48px;
+        }
+
+        #infobox {
+            position: fixed;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(34,139,34,0.55);
+            color: #fff;
+            font-size: 26px;
+            font-weight: bold;
+            padding: 18px 56px;
+            border: 2px solid rgba(255,255,255,0.5);
+            border-radius: 14px;
+            cursor: pointer;
+            z-index: 999999;
+            text-shadow: 1px 1px 4px rgba(0,0,0,0.6);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            display: none;
+            letter-spacing: 4px;
+        }
+        #infobox:active {
+            background: rgba(24,100,24,0.92);
+            transform: translate(-50%, -50%) scale(0.96);
+        }
+
+        /* 竖屏旋转提示：手机竖屏时显示，横屏时隐藏 */
+        #rotate-hint {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.92);
+            z-index: 9999999;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        #rotate-hint .rotate-icon {
+            width: 64px;
+            height: 100px;
+            border: 4px solid rgba(255,255,255,0.7);
+            border-radius: 10px;
+            margin-bottom: 20px;
+            animation: rotateHint 1.5s ease-in-out infinite;
+        }
+        @keyframes rotateHint {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(90deg); }
+        }
+        #rotate-hint .rotate-text {
+            color: rgba(255,255,255,0.85);
+            font-size: 20px;
+            font-weight: bold;
+            text-align: center;
+            letter-spacing: 2px;
+        }
+        @media (orientation: portrait) and (max-width: 850px) {
+            #rotate-hint { display: flex !important; }
+        }
+
+        div.emscripten { text-align: center; }
+        div.emscripten_border { border: 1px solid black; }
+        div.thick_border { border: 4px solid black; }
+
+        /* the canvas *must not* have any border or padding, or mouse coords will be wrong */
+        canvas.emscripten {
+            border: 0px none;
+            background-color: black;
+            padding: 0;
+            display: block;
+            margin: 0 auto;
+        }
+
+        body {
+            font-family: arial;
+            margin: 0;
+            padding: 0;
+            background-color: black;
+            overflow: hidden;
+        }
+
+        .topright{
+           position:absolute;
+           top:0px;
+           right:0px;
+        }
+
+        .bottomright {
+            position:absolute;
+            top: 40%;
+            right: 0px;
+        }
+
+        .center {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .trinfo{
+           position: relative;
+           right: 0px;
+           border: 1px solid black;
+        }
+
+        .framed{
+           position: relative;
+           top: 150px;
+           right: 10px;
+           border: 1px solid black;
+        }
+
+        /* Python 终端：默认隐藏，游戏全屏显示 */
+        #pyconsole {
+            display: none !important;
+        }
+    </style>
+
+    <script>
+/*
+        if (navigator.serviceWorker)
+            navigator.serviceWorker.register("https://pygame-web.github.io/cdn/0.9.3/pygbag0.9.3.js")
+        else
+            console.warn("Service workers not supported")
+*/
+    </script>
+
+    <script src="/cdn/0.9.3/browserfs.min.js"></script>
+
+    <script>
+    // 调试模式：默认关闭，游戏直接全屏显示
+    var DEBUG_MODE = false;
+    function ensureDebugLog() {
+        var dbg = document.getElementById('debuglog');
+        if (!dbg) {
+            dbg = document.createElement('div');
+            dbg.id = 'debuglog';
+            dbg.style.cssText = 'position:fixed;top:2px;right:2px;width:420px;max-height:70vh;overflow-y:auto;background:rgba(0,0,0,0.7);color:#00ff66;font-size:13px;font-family:monospace;padding:4px;z-index:999999;white-space:pre-wrap;border-radius:3px;pointer-events:auto;display:none;';
+            document.body.appendChild(dbg);
+        }
+        return dbg;
+    }
+    function appendDebug(prefix, args) {
+        if (!DEBUG_MODE) return;
+        var dbg = ensureDebugLog();
+        dbg.style.display = 'block';
+        try {
+            var text = Array.prototype.slice.call(args).map(function(a){
+                if (a === null || a === undefined) return String(a);
+                if (typeof a === 'object') {
+                    try { return JSON.stringify(a); } catch(e) { return String(a); }
+                }
+                return String(a);
+            }).join(' ');
+            if (text.length > 800) text = text.slice(0,800) + '…';
+            dbg.textContent += prefix + text + '\n';
+            dbg.scrollTop = dbg.scrollHeight;
+        } catch(e) {}
+    }
+    // 拦截 console 输出（仅调试模式显示）
+    (function(){
+        var _log = console.log, _err = console.error, _warn = console.warn, _info = console.info;
+        console.log = function(){ appendDebug('', arguments); return _log.apply(console, arguments); };
+        console.error = function(){ appendDebug('[ERR] ', arguments); return _err.apply(console, arguments); };
+        console.warn = function(){ appendDebug('[WARN] ', arguments); return _warn.apply(console, arguments); };
+        console.info = function(){ appendDebug('[I] ', arguments); return _info.apply(console, arguments); };
+    })();
+    window.addEventListener('error', function(e) { appendDebug('[ERROR] ', [e.message || (e.error && e.error.stack) || e]); });
+    window.addEventListener('unhandledrejection', function(e) { appendDebug('[PROMISE] ', [e.reason && (e.reason.stack || e.reason) || e]); });
+    </script>
+
+</head>
+
+<body>
+
+    <!-- 竖屏旋转提示：手机竖屏时全屏覆盖，提示用户横置 -->
+    <div id="rotate-hint">
+        <div class="rotate-icon"></div>
+        <div class="rotate-text">请旋转设备至横屏</div>
+    </div>
+
+    <!-- 加载画面：视频背景 + 加载文字 + 进度条 -->
+    <div id="loading-screen">
+        <video id="loading-video" autoplay loop muted playsinline>
+            <source src="loading_bg.mp4" type="video/mp4">
+        </video>
+        <div id="loading-overlay">
+            <div id="loading-title">模拟养老院</div>
+            <div id="loading-text">店员清扫中...</div>
+            <div class="progress-wrap">
+                <progress value="0" max="100" id="progress"></progress>
+                <span id="progress-percent">0%</span>
+            </div>
+            <!-- pygbag 内部使用的 status 元素，隐藏不显示 -->
+            <div id="status" style="display:none"></div>
+        </div>
+    </div>
+
+    <!-- pygbag 需要 transfer 元素，但隐藏不显示 -->
+    <div id="transfer" align=center hidden></div>
+
+
+
+    <canvas class="emscripten" id="canvas"
+width="1280px"
+height="760px"
+    oncontextmenu="event.preventDefault()" tabindex=1>
+    </canvas>
+
+    <canvas class="emscripten" id="canvas3d"
+width="1280px"
+height="760px"
+    oncontextmenu="event.preventDefault()" tabindex=1 hidden>
+    </canvas>
+
+    <div id="infobox">启动游戏</div>
+
+    <div id=html></div>
+
+    <div id=crt  class=bottomright >
+
+        <div id="system" hidden>
+            <div class="button-container">
+                <button id="aiostop" disabled>AIO ⏏︎</button>
+                <button id="aiopaused_true" disabled>AIO ■</button>
+                <button id="aiopaused_false" disabled>AIO ▶</button>
+                <button id="pygame_mixer_music_pause" disabled>Music ■</button>
+            </div>
+
+            <div class="button-container">
+                <div id=load_min>min</div>
+                <div id=load_avg>avg</div>
+                <div id=load_max>max</div>
+              <button id="load_rst" disabled>RESET</button>
+            </div>
+
+            <div id="level">(battery level unknown)</div>
+            <div id="stateBattery">(charging state unknown)</div>
+
+        </div>
+
+        <div id=box class="emscripten_border" hidden=true>
+
+            <div id="info" class="trinfo"></div>
+
+            <iframe id="iframe" class="framed" name="iframe"
+width="470px" height="90%"
+allowtransparency="true"
+style="z-index: 10;"
+style="background: #FFFFFF;"
+frameborder="1"
+                allowfullscreen="true"
+                webkitallowfullscreen="true"
+                msallowfullscreen="true"
+                mozallowfullscreen="true"
+                sandbox="allow-same-origin allow-top-navigation allow-scripts allow-pointer-lock"
+                allow="autoplay; fullscreen *; geolocation; microphone; camera; midi; monetization; xr-spatial-tracking; gamepad; gyroscope; accelerometer; xr; cross-origin-isolated"
+                src="/cdn/0.9.3/empty.html"
+                scrolling="yes">
+            </iframe>
+        </div>
+
+    </div>
+
+
+    <div id="dlg" hidden>
+        <input type="file" id="dlg_multifile" multiple accept="image/*">
+        <label for="dlg_multifile">Select files</label>
+    </div>
+
+    <div id="pyconsole">
+        <div id="terminal" tabIndex=1 align="left"></div>
+    </div>
+
+    <script type="application/javascript">
+
+    globalThis.__canvas_resized = (self, ecw, ech) => {
+        console.warn("TODO: panda3d canvas monitor", self, ecw, ech)
+    }
+
+    async function custom_onload(debug_hidden) {
+        // this is called before anything python is loaded
+        // make your js customization here
+        console.log(__FILE__, "custom_onload")
+
+        // 关闭所有调试元素，游戏直接全屏显示
+        try { python.config.debug = false; } catch(e) {}
+        pyconsole.hidden = true
+        system.hidden = true
+        transfer.hidden = true
+        info.hidden = true
+        box.hidden = true
+
+        // infobox 初始隐藏，等 Python 加载完后显示"启动游戏"
+        infobox.style.display = "none";
+
+        // 假进度条：缓慢增长到 90%，等 pygbag 加载完成后跳到 100%
+        var prog = document.getElementById('progress');
+        var pct = document.getElementById('progress-percent');
+        var loadingText = document.getElementById('loading-text');
+        var fakeProgress = 0;
+        var fakeInterval = setInterval(function() {
+            // 缓慢增长，到 90% 停住
+            if (fakeProgress < 90) {
+                fakeProgress += Math.random() * 3 + 0.5;
+                if (fakeProgress > 90) fakeProgress = 90;
+                if (prog) prog.value = fakeProgress;
+                if (pct) pct.textContent = Math.round(fakeProgress) + '%';
+            }
+            // 检测 infobox 是否变为可见（pygbag 加载完成的信号）
+            var ib = document.getElementById('infobox');
+            if (ib && ib.style.display !== 'none' && fakeProgress < 100) {
+                fakeProgress = 100;
+                if (prog) prog.value = 100;
+                if (pct) pct.textContent = '100%';
+                if (loadingText) loadingText.textContent = '\u51c6\u5907\u5c31\u7eea';
+                clearInterval(fakeInterval);
+            }
+        }, 150);
+
+        // 用户点击"启动游戏"时尝试全屏锁定横屏
+        // 不再使用 HTML5 audio（会与 SDL2 AudioContext 冲突，导致 iOS 无声）
+        var infoboxEl = document.getElementById('infobox');
+        function startGameGesture() {
+            // 尝试全屏 + 锁定横屏
+            try {
+                var el = document.documentElement;
+                if (el.requestFullscreen) el.requestFullscreen();
+                else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+            } catch(e) {}
+            setTimeout(function() {
+                try {
+                    if (screen.orientation && screen.orientation.lock) {
+                        screen.orientation.lock('landscape').catch(function(){});
+                    }
+                } catch(e) {}
+            }, 100);
+        }
+        if (infoboxEl) {
+            infoboxEl.addEventListener('click', startGameGesture);
+            infoboxEl.addEventListener('touchstart', startGameGesture, { passive: true });
+        }
+    }
+
+    function custom_prerun(){
+        // no python main and no (MEMFS + VFS) yet.
+        console.log(__FILE__, "custom_prerun")
+
+    }
+
+    function custom_postrun(){
+        // python main and no VFS filesystem yet.
+        console.log(__FILE__, "custom_postrun")
+
+    }
+
+    function debug() {
+        // allow to gain access to dev tools from js console
+        // but only on desktop. difficult to reach when in iframe
+        python.config.debug = true
+        custom_onload(false)
+        Module.PyRun_SimpleString("shell.uptime()")
+        window_resize()
+    }
+
+    function info_inline(data){
+        document.getElementById("info").innerHTML = data
+    }
+
+    function info_online(url) {
+        // display info about current APK
+        fetch( url /*, options */)
+            .then((response) => response.text())
+            .then((html) => {
+                info_inline(html);
+        })
+        .catch((error) => {
+            console.warn(error);
+        });
+    }
+
+    function frame_online(url) {
+        window.frames["iframe"].location = url;
+    }
+
+    // ===== 修复 canvas 垂直居中 =====
+    // pygbag 的 window_canvas_adjust() 有时不能完美垂直居中，
+    // 这里在 resize 后手动修正 top 值
+    function fixCanvasVerticalCenter() {
+        var c = document.getElementById('canvas');
+        if (!c) return;
+        // 只在 canvas 可见时调整
+        if (c.style.display === 'none' || c.hidden) return;
+        var vp_h = window.innerHeight;
+        var vp_w = window.innerWidth;
+        var cw = c.offsetWidth;
+        var ch = c.offsetHeight;
+        // 水平居中
+        if (cw < vp_w) {
+            c.style.left = Math.floor((vp_w - cw) / 2) + 'px';
+        } else {
+            c.style.left = '0px';
+        }
+        // 垂直居中
+        if (ch < vp_h) {
+            c.style.top = Math.floor((vp_h - ch) / 2) + 'px';
+            c.style.bottom = 'auto';
+        } else {
+            c.style.top = '0px';
+            c.style.bottom = 'auto';
+        }
+    }
+    // 监听窗口大小变化
+    window.addEventListener('resize', function() {
+        setTimeout(fixCanvasVerticalCenter, 50);
+        setTimeout(fixCanvasVerticalCenter, 200);
+    });
+    // 也监听屏幕方向变化
+    window.addEventListener('orientationchange', function() {
+        setTimeout(fixCanvasVerticalCenter, 100);
+        setTimeout(fixCanvasVerticalCenter, 300);
+        setTimeout(fixCanvasVerticalCenter, 600);
+    });
+
+    </script>
+
+    <script>
+    if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function() {
+            navigator.serviceWorker.register("sw.js").then(function(reg) {
+                console.log("[PWA] Service Worker registered:", reg.scope);
+            }).catch(function(err) {
+                console.warn("[PWA] Service Worker registration failed:", err);
+            });
+        });
+    }
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "buildCommand": null,
+  "outputDirectory": ".",
+  "github": { "silent": true },
+  "cleanUrls": false,
+  "trailingSlash": false,
+  "rewrites": [],
+  "redirects": []
+}
